@@ -10,10 +10,9 @@ import hashlib
 import hmac
 import json
 import math
-import os
 import secrets
 import sys
-import tempfile
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -60,7 +59,7 @@ class LoginSystem:
         self.max_attempts = max_attempts
         self.lock_seconds = lock_seconds
         self.iterations = iterations
-        self.clock = clock or __import__("time").time
+        self.clock = clock or time.time
         self.log_path = Path(log_path)
         self.users: dict[str, UserRecord] = {}
         self.states: dict[str, AccountState] = {}
@@ -96,16 +95,12 @@ class LoginSystem:
         """Return (authenticated, user-facing message)."""
         username = username.strip()
         user = self.users.get(username)
-
-        # Perform a PBKDF2 operation for unknown accounts too, reducing
-        # username-enumeration timing differences.
-        if user is None:
-            _derive(password, self._dummy_salt, self.iterations)
-            self._log_attempt(username, False)
-            return False, GENERIC_FAILURE_MESSAGE
-
-        state = self.states[username]
+        state = self.states.setdefault(username, AccountState())
         now = self.clock()
+
+        # Use the real user's salt when present and a dummy salt otherwise.
+        # Both cases follow the same lockout and response path.
+        salt = user.salt if user is not None else self._dummy_salt
 
         if state.locked_until is not None:
             remaining = state.locked_until - now
@@ -118,8 +113,12 @@ class LoginSystem:
             state.locked_until = None
             state.failed_attempts = 0
 
-        candidate = _derive(password, user.salt, self.iterations)
-        if hmac.compare_digest(candidate, user.password_hash):
+        candidate = _derive(password, salt, self.iterations)
+        expected_hash = user.password_hash if user is not None else self._dummy_hash
+        password_matches = hmac.compare_digest(candidate, expected_hash)
+        authenticated = user is not None and password_matches
+
+        if authenticated:
             state.failed_attempts = 0
             state.locked_until = None
             self._log_attempt(username, True)
