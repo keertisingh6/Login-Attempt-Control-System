@@ -113,3 +113,19 @@ def test_lock_remaining_time_decreases(system):
     ok, message = login.authenticate("keerti", "Correct-Horse-42!")
     assert not ok
     assert "296 second(s)" in message
+
+
+def test_unknown_and_known_usernames_have_same_lockout_responses(system):
+    login, clock = system
+    known_messages = []
+    unknown_messages = []
+
+    for _ in range(3):
+        known_messages.append(login.authenticate("keerti", "wrong")[1])
+        unknown_messages.append(login.authenticate("nobody", "wrong")[1])
+
+    assert known_messages == unknown_messages
+    clock.advance(5)
+    known_locked = login.authenticate("keerti", "Correct-Horse-42!")[1]
+    unknown_locked = login.authenticate("nobody", "wrong")[1]
+    assert known_locked == unknown_locked
