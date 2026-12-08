@@ -10,7 +10,7 @@ A Python command-line login demo that protects accounts from repeated password g
 - Three consecutive incorrect passwords lock that account for 5 minutes (300 seconds).
 - During lockout, even the correct password is refused. The message reports the remaining time in seconds.
 - A successful login resets the failed-attempt counter.
-- Unknown usernames and incorrect passwords return the same message: `Invalid username or password.`
+- Unknown usernames and incorrect passwords return the same failure message and follow the same three-attempt lockout sequence, so the lockout response does not reveal whether the username is registered.
 - Each attempt is written to `logs/login_attempts.jsonl` with a UTC timestamp, username, and success/failure result. Passwords and password hashes are not logged.
 - Unknown usernames also trigger a dummy PBKDF2 calculation to reduce timing differences that could otherwise assist username discovery.
 
@@ -54,7 +54,7 @@ The automated tests verify:
 | Correct password during lock | Login is refused |
 | Login after lock expires | Correct password is accepted |
 | Successful login | Failed-attempt counter resets |
-| Unknown username vs wrong password | Identical generic error |
+| Unknown username vs wrong password | Same generic error and same lockout responses |
 | Password storage | Salted hash is stored, not plaintext |
 | Audit log | Timestamp, username, and result are recorded; password is absent |
 | Remaining lock time | Countdown reflects elapsed time |
